@@ -1,0 +1,46 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+LAYOUT_LEFT_RIGHT()
+SHOW_PERSON_OUTLINE()
+
+Person(customer_ib, "Клиент интернет-банка", "Авторизация, просмотр ставок, оформление депозита, подтверждение по СМС")
+
+System_Boundary(ib_sys, "Интернет-банк") {
+
+  Container(legacy_web, "Legacy WebApp + API", ".NET MVC 4.5", "Платежи, текущие счета, профиль, аутентификация. Открытие депозита проксирует в новый сервис")
+  ContainerDb(ib_db, "БД интернет-банка", "MS SQL", "Пользователи, истории операций, локальные справочники, заявки")
+  Container(cache, "Кэш сессий/справочников", "Redis", "Сессии, кэш ставок/справочников для быстрых ответов")
+
+  Container(deposit_api, "Deposit Opening API", ".NET", "Каталог депозитов в ИБ, приём заявок, OTP, публикация в брокер")
+  Container(deposit_worker, "Deposit Worker", ".NET", "Подписчик событий из брокера; актуализация статусов заявок/витрин в ИБ")
+}
+
+System_Ext(bus, "Брокер очередей", "Транспорт команд/событий по заявкам на депозит")
+System_Ext(adapter, "Интеграционный адаптер к АБС", "Антикоррупционный слой к АБС, ретраи, аудит")
+System_Ext(abs, "АБС", "Система учёта, открытие депозитов")
+System_Ext(sms, "СМС-шлюз банка", "отправка OTP")
+System_Ext(ods, "Read Store / ODS", "Витрина чтений ставок/справочников (разгрузка АБС)")
+
+Rel(customer_ib, legacy_web, "Веб-интерфейс")
+
+Rel(legacy_web, cache, "Сессии и кэш справочников")
+Rel(legacy_web, ib_db, "Данные пользователей и операций")
+
+Rel(legacy_web, deposit_api, "Вызовы функций Открытие депозита")
+
+Rel(deposit_api, cache, "Кэш ставок/сессий")
+Rel(deposit_api, ib_db, "Хранение заявок")
+Rel(deposit_worker, ib_db, "Актуализация статусов, логирование")
+
+Rel(deposit_api, sms, "отправка OTP")
+Rel(deposit_api, ods, "Чтение ставок и справочников")
+
+Rel(deposit_api, bus, "Публикация заявок на открытие депозита")
+Rel(bus, adapter, "Передача заявок на открытие депозита")
+Rel(adapter, abs, "Операции в АБС")
+Rel(adapter, bus, "Публикация статусов заявок")
+Rel(bus, deposit_worker, "Обновление статусов по заявкам")
+
+UpdateElementStyle(deposit_api, $borderColor="DodgerBlue", $fontColor="DodgerBlue")
+UpdateElementStyle(deposit_worker, $borderColor="DodgerBlue", $fontColor="DodgerBlue")
+@enduml
