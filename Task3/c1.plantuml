@@ -1,0 +1,56 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+LAYOUT_LEFT_RIGHT()
+SHOW_PERSON_OUTLINE()
+
+Person(customer_new, "Новый клиент", "Посетитель сайта")
+Person(customer_ib,  "Клиент ИБ", "Действующий клиент")
+Person(call_operator,"Оператор колл-центра", "Обрабатывает заявки, звонит клиенту")
+Person(fo_staff, "Сотрудник офиса банка", "Проводит офлайн-идентификацию")
+Person(bo_staff, "Сотрудник отдела депозитов", "Ручная обработка заявок в АБС (MVP)")
+
+System_Boundary(bank, "Банк «Стандарт»") {
+  System(site, "Сайт банка", "Каталог депозитов; форма заявки (PHP + React)")
+  System(ib, "Интернет-банк", "Каталог депозитов; заявка на депозит; OTP (.NET MVC 4.5 + MS SQL)")
+  System(ccs, "Система колл-центра", "Приём/очередь заявок; рабочие места операторов (Java Spring Boot + React + PostgreSQL)")
+  System(abs, "АБС", "Учёт операций по счетам и бухгалтерия (Delphi клиент + Oracle)")
+
+  System_Boundary(integration, "Интеграционный контур банка") {
+    System(adapter, "Интеграционный адаптер к АБС (.NET)", "Регулирует нагрузку на АБС, ретраи, аудит, единый интерфейс интеграции")
+    System(bus, "Брокер очередей (RabbitMQ)", "События статусов, транспорт заявок")
+    System(ods, "Read Store / ODS (PostgreSQL)", "БД для чтения ставок/справочников (разгрузка АБС)")
+    System(sms, "СМС-шлюз банка", "Отправка OTP и сервисных СМС")
+  }
+}
+
+System_Ext(cc_partner, "Партнёрский колл-центр", "Внешняя система; собственная платформа; отдельная интеграция с АБС")
+System_Ext(telco, "Телеком-оператор", "Внешний провайдер; доставка СМС клиентам")
+
+Rel(customer_new, site, "Просмотр ставок; подача заявки — HTTPS/TLS")
+Rel(customer_ib,  ib,   "Оформление депозита; подтверждение OTP — HTTPS/TLS")
+
+Rel(site, ccs, "Создание/передача заявок — REST/mTLS (internal)")
+Rel(call_operator, ccs, "Работа операторов — HTTPS/TLS (веб-UI)")
+
+Rel(ccs, adapter, "Передача заявок на открытие депозита — REST/mTLS")
+Rel(ib,  bus,     "Публикация заявок — AMQP/TLS")
+Rel(bus, adapter, "Доставка заявок/команд к АБС — AMQP/TLS")
+Rel(adapter, abs, "Операции/статусы в АБС — REST/mTLS или DB API/TLS")
+
+Rel(adapter, bus, "Публикация статусов/данных — AMQP/TLS")
+Rel(bus, ib,      "Доставка статусов заявок/данных депозитов — AMQP/TLS")
+
+Rel(abs, ods, "CDC/ETL реплика ставок/справочников — TLS/mTLS")
+Rel(ib,  ods, "Чтение ставок/справочников — SQL/TLS или REST/mTLS")
+Rel(site,ods, "Чтение ставок/справочников — REST/mTLS (read-only)")
+
+Rel(ib,  sms, "Отправка OTP — REST/mTLS")
+Rel(abs, sms, "Инициирование сервисных СМС (ставка/открытие) — REST/mTLS")
+Rel(sms, telco, "Доставка СМС — SMPP/TLS или HTTPS/TLS")
+
+Rel(fo_staff, abs, "Проверка документов — Desktop client (TLS)")
+Rel(bo_staff, abs, "Подтверждение условий и открытие — Desktop client (TLS)")
+
+Rel(cc_partner, abs, "Передача заявок/статусы — REST/TLS + VPN (partner)")
+
+@enduml

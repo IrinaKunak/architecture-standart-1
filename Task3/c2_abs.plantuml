@@ -1,0 +1,55 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+LAYOUT_LEFT_RIGHT()
+SHOW_PERSON_OUTLINE()
+
+Person(fo_staff, "Сотрудник офиса банка", "Проводит офлайн-идентификацию")
+Person(bo_deposits, "Сотрудник отдела депозитов", "Ручная обработка заявок")
+Person(bo_credits, "Сотрудник отдела кредитов", "Управление ставками")
+
+System_Boundary(abs_sys, "АБС банка") {
+  Container(abs_monolith, "ABS Core (Monolith)", "Delphi + PL/SQL", "Бухгалтерия, управление счетами")
+  ContainerDb(abs_db, "ABS Database", "Oracle", "Бухгалтерский учёт, счета, транзакции, данные клиентов")
+
+  Container(depos_ms, "Deposits Service", "Java/.NET", "Микросервис управления депозитами")
+  Container(rates_svc, "Rates Management Service", "Java/.NET", "Микросервис управления ставками (импорт XLS)")
+  ContainerDb(rates_db, "Rates Store", "Oracle/MS SQL", "Хранилище ставок с историей изменения")
+
+  Container(notify_svc, "Notifications Service", "Java/.NET", "Микросервис отправки уведомлений")
+}
+
+System_Ext(broker, "Брокер сообщений", "Обмен событиями между системами")
+System_Ext(adapter, "Интеграционный адаптер к АБС", "Антикоррупционный слой банка")
+System_Ext(sms_gateway, "СМС-шлюз банка", "Инфраструктурный сервис доставки СМС")
+
+Rel(fo_staff, abs_monolith, "Работа через десктоп приложение")
+Rel(bo_deposits, abs_monolith, "Ручная обработка заявок")
+Rel(bo_deposits, depos_ms, "Мониторинг/разбор операций по депозитам")
+Rel(bo_credits, rates_svc, "Настройка ставок, импорт ставок")
+Rel(bo_deposits, rates_svc, "Просмотр/использование ставок для депозитов")
+
+Rel(abs_monolith, abs_db, "Чтение/запись доменных данных")
+Rel(depos_ms, abs_monolith, "Доменные операции по депозитам")
+Rel(abs_monolith, depos_ms, "Статусы/результаты операций")
+
+Rel(rates_svc, rates_db, "Чтение/запись ставок и правил")
+Rel(abs_monolith, rates_svc, "Получение ставок")
+Rel(depos_ms, rates_svc, "Получение ставок")
+
+Rel(abs_monolith, notify_svc, "Инициирование уведомлений")
+Rel(depos_ms, notify_svc, "Инициирование уведомлений")
+
+Rel(depos_ms, broker, "События по депозитам")
+Rel(broker, depos_ms, "Статусы и другие события")
+
+Rel(adapter, broker, "Обмен сообщениями с АБС")
+Rel(broker, adapter, "Обмен сообщениями с внешними/смежными системами")
+
+Rel(adapter, abs_monolith, "Статусы заявок в АБС")
+
+Rel(notify_svc, sms_gateway, "Доставка СМС клиентам")
+
+UpdateElementStyle(depos_ms, $borderColor="DodgerBlue", $fontColor="DodgerBlue")
+UpdateElementStyle(rates_svc, $borderColor="DarkSeaGreen", $fontColor="DarkSeaGreen")
+UpdateElementStyle(notify_svc, $borderColor="SaddleBrown", $fontColor="SaddleBrown")
+@enduml

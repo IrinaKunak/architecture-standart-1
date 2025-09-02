@@ -1,0 +1,25 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+LAYOUT_LEFT_RIGHT()
+SHOW_PERSON_OUTLINE()
+
+Person(bo_credits, "Сотрудник отдела кредитования", "Редактирует ставки в АБС")
+
+System_Boundary(abs_sys, "АБС банка") {
+
+  Container(rates_svc, "Rates Management Service", "Java/.NET", "Микросервис управления ставками (импорт XLS)")
+  ContainerDb(rates_db, "Rates Store", "Oracle/MS SQL", "Хранилище ставок с историей изменения")
+}
+
+System_Ext(ccs, "Система колл-центра банка", "Читает ставки по API")
+System_Ext(sftp, "SFTP-сервер обмена", "Каталог для выгрузки файла ставок для партнера")
+System_Ext(cc_partner, "Система партнёрского колл-центра", "Забирает файл со ставками")
+
+Rel(bo_credits, rates_svc, "Редактирует ставки")
+Rel(rates_svc, rates_db, "Хранит актуальные ставки")
+
+Rel(ccs, rates_svc, "GET /rates?version=current — REST/mTLS")
+Rel(rates_svc, sftp, "Выгрузка файла ставок — SFTP")
+Rel(cc_partner, sftp, "Периодически забирает файл и импортирует — SFTP")
+
+@enduml
